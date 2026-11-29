@@ -1,0 +1,31 @@
+name: Setup rootless podman
+description: Install podman and configure unprivileged user namespaces for the runner user
+
+runs:
+  using: composite
+  steps:
+    - name: Free runner disk space
+      shell: bash
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        sudo apt-get clean
+
+    - name: Install podman
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y podman uidmap fuse-overlayfs
+
+    - name: Enable unprivileged user namespaces
+      shell: bash
+      run: |
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+    - name: Configure subordinate UID/GID ranges
+      shell: bash
+      run: |
+        if ! grep -q "^${USER}:" /etc/subuid; then
+          sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"
+        fi
+        podman system migrate
+        podman info

@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag-check:
+    name: Verify release tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches the pinned package version
+        shell: bash
+        run: |
+          eval "$(bash scripts/version.sh)"
+          expected="v${PKG_VERSION}-${PKG_RELEASE}"
+          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match $expected (pinned UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.0})"
+            exit 1
+          fi
+          echo "Releasing $GITHUB_REF_NAME"
+
+  test:
+    name: Test and lint
+    needs: tag-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-podman
+
+      - name: Run fixture pack, pytest and lint
+        run: make all
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: tag-check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-podman
+
+      - name: Build upstream and pack artifacts
+        run: |
+          make tools-image
+          make build pack PLATFORM='${{ matrix.platform }}'
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: |
+            out/*.deb
+            out/*.rpm
+            out/*.pkg.tar.zst
+            out/*-user.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs:
+      - test
+      - build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+
+      - name: Assemble and verify release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t expected < <(make print-release-assets)
+          for name in "${expected[@]}"; do
+            if [[ "$name" == "SHA256SUMS" ]]; then
+              continue
+            fi
+            if [[ ! -f "dist/$name" ]]; then
+              echo "::error::missing release asset: $name"
+              exit 1
+            fi
+          done
+          if [[ "$(find dist -maxdepth 1 -type f ! -name SHA256SUMS | wc -l)" -ne 8 ]]; then
+            echo "::error::expected exactly 8 packages in dist/"
+            exit 1
+          fi
+          ( cd dist && sha256sum *.deb *.rpm *.pkg.tar.zst *-user.tar.gz > SHA256SUMS )
+          for name in "${expected[@]}"; do
+            if [[ ! -f "dist/$name" ]]; then
+              echo "::error::missing release asset: $name"
+              exit 1
+            fi
+          done
+          cat dist/SHA256SUMS
+
+      - name: Create or update release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes \
+              --verify-tag
+          fi

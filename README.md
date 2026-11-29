@@ -3,8 +3,9 @@
 Builds `.deb`, `.rpm` and Arch `.pkg.tar.zst` packages plus a relocatable
 non-root tarball of the statically linked (musl) rootless podman binaries from
 `mgoltzsche/podman-static`. Task 1 is packaging; Task 2 is the `$HOME`-scoped
-user tarball with `install.sh`/`uninstall.sh`. The QEMU VM harness, CI/release
-wiring, GPG signatures and maintainer scripts are **planned, not implemented**.
+user tarball with `install.sh`/`uninstall.sh`. Tagged releases are published by
+GitHub Actions; the QEMU VM harness, GPG signatures and maintainer scripts are
+**planned, not implemented**.
 
 Upstream source is **fetched at build time** inside `Containerfile` — it is not
 vendored in this repository. Everything that does build work runs in **podman**
@@ -53,7 +54,7 @@ reachable inside RUN steps. With no proxy the build command is plain
 `make pack-deb` / `make pack-rpm` / `make pack-pkg` build one format;
 `make checksums` rewrites `out/SHA256SUMS`; `make distclean` also removes `.cache/`.
 `make print-release-assets` prints the 8 artifacts (4 formats x 2 arches) +
-`SHA256SUMS` for a future CI step (CI wiring is deferred).
+`SHA256SUMS` consumed by the release workflow.
 
 `make register-qemu` is opt-in host binfmt registration for arm64 cross-builds;
 rootless `--privileged` may not be able to register `binfmt_misc` (may need host
@@ -220,10 +221,30 @@ podman falls back to a degraded single-UID mapping (containers still run, but
 files appear owned by your user and multi-UID images misbehave). systemd units,
 quadlet generators and the `docker` alias are **not** part of the user payload.
 
+## Releases
+
+Releases are triggered **only** by pushing a tag. The tag must equal
+`v<VERSION>-<RELEASE>` derived from `UPSTREAM_VERSION` (currently `v6.2.0-1`);
+the workflow fails early if it does not match. `.github/workflows/release.yml`
+then:
+
+1. runs `make all` (fixture pack + pytest + ruff + shellcheck);
+2. builds the real upstream binaries and packs all four formats for `amd64`
+   (`ubuntu-24.04`) and `arm64` (`ubuntu-24.04-arm`) natively;
+3. publishes the 8 artifacts plus a combined `SHA256SUMS` to the GitHub Release.
+
+```sh
+git tag v6.2.0-1
+git push github v6.2.0-1
+```
+
+The workflow needs no secrets beyond the default `GITHUB_TOKEN` with
+`contents: write`. Builds use rootless podman; the runner user is given
+subuid/subgid ranges by `.github/actions/setup-podman/action.yml`.
+
 ## Planned, not implemented (future)
 
 - QEMU VM harness (`make vm-test`) that installs all three formats + the user
   tarball in one guest.
-- CI/release wiring that consumes `make print-release-assets`.
 - GPG package signatures and maintainer scripts.
 - In-place upgrades of the user tarball.

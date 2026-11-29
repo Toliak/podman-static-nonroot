@@ -34,9 +34,9 @@ truth is in `AGENTS.md` / `INFO.md` / `README.md`.
   env vars): when set, podman builds get `--network=host` + proxy passthrough so a
   `127.0.0.1` SOCKS/HTTP proxy works inside RUN steps. Needed for the flaky
   `passt.top` upstream clone; the no-proxy path is unchanged and keeps its cache.
-- Deferred items (CI wiring, GPG signatures, VM harness, Task 2) are UNCHANGED;
-  the old "leave upstream untouched / CI deferred because workflow.yml is
-  vendored" rationale no longer applies — CI wiring is simply still deferred.
+- Deferred items (GPG signatures, VM harness) remain open. Task 2 and tag-based
+  CI/release wiring have since landed; the old "leave upstream untouched / CI
+  deferred because workflow.yml is vendored" rationale no longer applies.
 
 ## Task 1 decisions (2026-11-26)
 
@@ -48,9 +48,9 @@ Decisions on the "Confirm before coding" items (all reversible via Makefile vars
 - v1 emits checksums only (`out/SHA256SUMS`); GPG signatures are a follow-up.
 - Test suite is stdlib-only (pytest + ruff); `.pkg.tar.zst` is read via `zstd -dc`
   into stdlib `tarfile` — no `PyYAML`/`zstandard` dependency.
-- CI wiring is OUT of scope here: editing the vendored
-  `.github/workflows/workflow.yml` would violate "leave upstream untouched".
-  `make print-release-assets` exposes the manifest a future job would consume.
+- CI wiring was initially OUT of scope here; it has since landed in
+  `.github/workflows/release.yml` (tag-only) consuming `make print-release-assets`
+  and `.github/actions/setup-podman/action.yml`.
 - nfpm does NOT env-template its config and DROPS `type: doc` entries, so
   `nfpm.yaml` is a `@TOKEN@` template rendered by `scripts/gen-nfpm.sh`, and the
   README uses a plain content entry (not `type: doc`).
@@ -116,7 +116,7 @@ Decisions on the "Confirm before coding" items (all reversible via Makefile vars
   - `test_pack_common.py`: identical file/symlink inventory across all three formats, no stray `out/`/`build/` paths, all binaries present (`podman`, `crun`, `runc`, `conmon`, `netavark`, `aardvark-dns`, `passt`/`pasta`, `fuse-overlayfs`, `catatonit`, `rootlessport`, `quadlet`).
   - Real `dpkg -i` / `rpm -i` / `pacman -U` installs are the VM harness's job, not the fast suite.
 
-- [x] Attach the new packages to release/CI and documentation (Task 1). — Resolved (2026-11-26; docs + `print-release-assets` landed; CI wiring deferred per the "leave upstream untouched" locked decision).
+- [x] Attach the new packages to release/CI and documentation (Task 1). — Resolved (2026-11-26; docs + `print-release-assets` landed; tag-driven CI wiring added in `.github/workflows/release.yml`).
   - Mirror `.github/workflows/workflow.yml:60-64` (`github-release-files`) — add the 6 package files (3 formats × 2 arches) + `SHA256SUMS` to the release asset list, and add a `make pack` step alongside `make clean multiarch-tar` (`:66-75`). Keep per-arch looping like `tar-all` (`Makefile:56-63`).
   - `README.md`: document `make pack`, package installation (`apt install ./…deb`, `dnf install ./…rpm`, `pacman -U ./…pkg.tar.zst`), naming/version scheme, and note upstream host-prerequisite steps still apply.
   - Tests/Docs: `tests/test_release_files.py` (every produced file is listed in CI assets), `AGENTS.md` Commands refresh.

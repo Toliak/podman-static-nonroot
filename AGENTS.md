@@ -3,9 +3,9 @@
 `podman-static-nonroot` — wrapper tooling that builds `.deb`, `.rpm` and Arch
 `.pkg.tar.zst` packages of the static `mgoltzsche/podman-static` binaries
 (Task 1) plus a relocatable, `$HOME`-scoped non-root tarball with
-`install.sh`/`uninstall.sh` (Task 2). The QEMU VM harness, CI/release wiring,
-GPG signatures and maintainer scripts are planned, NOT implemented. Upstream
-source is fetched at build time (never vendored).
+`install.sh`/`uninstall.sh` (Task 2). Tagged GitHub releases are wired; the QEMU
+VM harness, GPG signatures and maintainer scripts are planned, NOT implemented.
+Upstream source is fetched at build time (never vendored).
 
 ## Layout
 
@@ -36,6 +36,11 @@ source is fetched at build time (never vendored).
   three packages, the user tarball, `out/nfpm-<ARCH>.yaml`, `out/SHA256SUMS`;
   gitignored.
 - `.cache/` — generated fetch/rootfs cache; gitignored.
+- `.github/workflows/release.yml` — tag-only (`v*`) release: `tag-check` ->
+  `test` (`make all`) + native `build` matrix (`ubuntu-24.04`,
+  `ubuntu-24.04-arm`) -> `release` (combined `SHA256SUMS` + `gh release`).
+- `.github/actions/setup-podman/action.yml` — composite rootless podman setup
+  (uidmap, subuid/subgid, Ubuntu 24.04 AppArmor userns knob) for CI jobs.
 - `INFO.md` = background (upstream build pipeline, path inventory, prereqs);
   `TODO.md` = tracked plan (do not remove).
 
@@ -71,10 +76,12 @@ source is fetched at build time (never vendored).
 - `make clean` = `rm -rf out .cache/rootfs`; `make distclean` also removes
   `.cache`.
 - `make print-vars` — show derived vars. `make print-release-assets` — prints
-  the 8 artifacts (4 formats x 2 arches) + `SHA256SUMS` for a FUTURE CI step to
-  consume. `make vm-test` — future/opt-in QEMU harness, not part of `make all`.
+  the 8 artifacts (4 formats x 2 arches) + `SHA256SUMS`; the release workflow
+  consumes it to verify the published file set. `make vm-test` — future/opt-in
+  QEMU harness, not part of `make all`.
 - `make register-qemu` — opt-in host binfmt registration for arm64 cross-build
-  (`podman run --privileged multiarch/qemu-user-static`).
+  (`podman run --privileged multiarch/qemu-user-static`). CI does NOT use it:
+  arm64 is built natively on `ubuntu-24.04-arm`.
 - `make build PROXY=socks5://127.0.0.1:23133` — opt-in proxy for network-
   restricted upstream clones. `PROXY` defaults to the standard `ALL_PROXY` /
   `HTTPS_PROXY` / `HTTP_PROXY` env vars; when set, podman builds get
@@ -209,8 +216,14 @@ source is fetched at build time (never vendored).
 - `make all` packs the SYNTHETIC fixture into the default `out/`, overwriting
   real packages/tarball of the same names. Run `make pack` afterwards to restore
   real artifacts; `make pack-fixture OUT_DIR=<tmp>` to keep them side by side.
-- FUTURE / not implemented: the QEMU VM harness (`vm-test`), CI/release wiring,
-  GPG package signatures, maintainer scripts, in-place user-tarball upgrades,
-  and native `dpkg -i`/`rpm -i`/`pacman -U`/`podman run` acceptance (fixture
-  install tests exercise the installer, not a live container runtime). Do not
-  claim they exist; `make all` is fixture-only.
+- Release tags are `v<PKG_VERSION>-<PKG_RELEASE>` (`v6.2.0-1`); `tag-check`
+  derives the expected tag from `scripts/version.sh` and fails on drift. Edit
+  both `UPSTREAM_REF` and `UPSTREAM_VERSION` when bumping upstream.
+- CI builds arm64 natively on `ubuntu-24.04-arm`; `make register-qemu`/QEMU
+  cross-build is NOT used. Rootless podman on Ubuntu 24.04 needs the AppArmor
+  userns sysctl plus subuid/subgid ranges (`.github/actions/setup-podman`).
+- FUTURE / not implemented: the QEMU VM harness (`vm-test`), GPG package
+  signatures, maintainer scripts, in-place user-tarball upgrades, and native
+  `dpkg -i`/`rpm -i`/`pacman -U`/`podman run` acceptance (fixture install tests
+  exercise the installer, not a live container runtime). Do not claim they
+  exist; `make all` is fixture-only.

@@ -122,9 +122,10 @@ shellcheck and the archive inspection tools (`ar`, `rpm`, `rpm2cpio`, `bsdtar`,
 the host needs NO `nfpm`, `uv`, `pytest`, `ruff`, `shellcheck`, `dpkg-deb`,
 `rpmbuild`, `makepkg`, root, or docker. v1 emits checksums only; GPG package
 signatures are a future follow-up (upstream's `signed-tar` / `verify-signature`
-GPG infra could be reused). CI/release wiring is likewise deferred:
-`make print-release-assets` exposes the 8 artifacts (4 formats x 2 arches) +
-`SHA256SUMS` for a future job to consume.
+GPG infra could be reused). Tag-triggered release wiring lives in
+`.github/workflows/release.yml`: `make print-release-assets` exposes the 8
+artifacts (4 formats x 2 arches) + `SHA256SUMS` that the workflow verifies before
+publishing.
 
 ## Task 2: relocatable non-root tarball
 
