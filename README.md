@@ -4,8 +4,7 @@ Builds `.deb`, `.rpm` and Arch `.pkg.tar.zst` packages plus a relocatable
 non-root tarball of the statically linked (musl) rootless podman binaries from
 `mgoltzsche/podman-static`. Task 1 is packaging; Task 2 is the `$HOME`-scoped
 user tarball with `install.sh`/`uninstall.sh`. Tagged releases are published by
-GitHub Actions; the QEMU VM harness, GPG signatures and maintainer scripts are
-**planned, not implemented**.
+GitHub Actions.
 
 Upstream source is **fetched at build time** inside `Containerfile` — it is not
 vendored in this repository. Everything that does build work runs in **podman**
@@ -242,9 +241,8 @@ The workflow needs no secrets beyond the default `GITHUB_TOKEN` with
 `contents: write`. Builds use rootless podman; the runner user is given
 subuid/subgid ranges by `.github/actions/setup-podman/action.yml`.
 
-## Planned, not implemented (future)
+## Not tested
 
-- QEMU VM harness (`make vm-test`) that installs all three formats + the user
-  tarball in one guest.
-- GPG package signatures and maintainer scripts.
-- In-place upgrades of the user tarball.
+The fast suite packs a synthetic fixture and checks archive structure plus the
+`install.sh`/`uninstall.sh` flow; it does **not** run real
+`dpkg -i`/`rpm -i`/`pacman -U` installs or a live `podman run`.

@@ -3,8 +3,7 @@
 `podman-static-nonroot` — wrapper tooling that builds `.deb`, `.rpm` and Arch
 `.pkg.tar.zst` packages of the static `mgoltzsche/podman-static` binaries
 (Task 1) plus a relocatable, `$HOME`-scoped non-root tarball with
-`install.sh`/`uninstall.sh` (Task 2). Tagged GitHub releases are wired; the QEMU
-VM harness, GPG signatures and maintainer scripts are planned, NOT implemented.
+`install.sh`/`uninstall.sh` (Task 2). Tagged GitHub releases are wired.
 Upstream source is fetched at build time (never vendored).
 
 ## Layout
@@ -69,7 +68,7 @@ Upstream source is fetched at build time (never vendored).
   user tarball; it OVERWRITES real packages in the same `out/`).
   `make checksums` — (re)writes `out/SHA256SUMS` (all present artifacts).
 - Targets: `all fetch tools-image build stage pack pack-user pack-deb pack-rpm
-  pack-pkg pack-fixture checksums test lint vet clean distclean vm-test
+  pack-pkg pack-fixture checksums test lint vet clean distclean
   print-vars print-release-assets register-qemu` plus `_`-prefixed internal
   targets that run scripts directly with no `podman run` (used inside the
   container so the tooling image never recurses).
@@ -77,8 +76,7 @@ Upstream source is fetched at build time (never vendored).
   `.cache`.
 - `make print-vars` — show derived vars. `make print-release-assets` — prints
   the 8 artifacts (4 formats x 2 arches) + `SHA256SUMS`; the release workflow
-  consumes it to verify the published file set. `make vm-test` — future/opt-in
-  QEMU harness, not part of `make all`.
+  consumes it to verify the published file set.
 - `make register-qemu` — opt-in host binfmt registration for arm64 cross-build
   (`podman run --privileged multiarch/qemu-user-static`). CI does NOT use it:
   arm64 is built natively on `ubuntu-24.04-arm`.
@@ -104,14 +102,14 @@ Upstream source is fetched at build time (never vendored).
   non-root UID of the tooling container (host UID via `--userns=keep-id`).
 - `tests/helpers.py:load_vars` neutralizes the wrapper's injected env so
   `version.sh` override hooks are testable hermetically.
-- Markers `vm` and `e2e`, both opt-in, gated by `PODMAN_STATIC_VM_TEST=1` /
-  `PODMAN_STATIC_E2E=1`. No `e2e` test is wired yet (the marker is reserved for
-  a host-built real artifact); `vm` boots the (future) QEMU guest. Neither is in
+- Marker `e2e`, opt-in, gated by `PODMAN_STATIC_E2E=1`. No `e2e` test is wired
+  yet (the marker is reserved for a host-built real artifact); it is not in
   `make all`.
 - Archive inspection: deb via stdlib `ar` parser + `tarfile`; rpm via `rpm -qip`
   / `rpm -qlp` / `rpm2cpio | bsdtar`; `.pkg.tar.zst` via `zstd -dc | tarfile`.
   All these tools live in the tooling image. Real `dpkg -i`/`rpm -i`/`pacman -U`
-  installs belong to the future VM harness.
+  installs are not exercised (fixture install tests exercise the installer, not
+  a live container runtime).
 - `tests/uv.lock` is committed; the venv lives inside the image at
   `/opt/tests-deps/.venv`, NOT in the workspace.
 
@@ -156,11 +154,9 @@ Upstream source is fetched at build time (never vendored).
   (group/summary) and `archlinux:` (packager) sections.
 - Env overrides: `ASSET_DIR`, `OUT_DIR`, `PLATFORM`, `ARCH`, `CACHE_DIR`,
   `UPSTREAM_REPO`, `UPSTREAM_REF`, `UPSTREAM_VERSION`, `PKG_NAME`, `PKG_VERSION`,
-  `PKG_RELEASE`, `NFPM_VERSION`, `NFPM_BIN`, `PODMAN_STATIC_E2E`,
-  `PODMAN_STATIC_VM_TEST`, `PODMAN_STATIC_VM_CACHE`.
+  `PKG_RELEASE`, `NFPM_VERSION`, `NFPM_BIN`, `PODMAN_STATIC_E2E`.
 - `.gitignore`: `out/`, `.cache/`, `.venv*/`, `.pytest_cache/`, `.ruff_cache/`,
-  `__pycache__/`, `*.py[cod]`, `.vm-cache/`, `tests/vm/results/`, `*.asc`,
-  `*.sha256`.
+  `__pycache__/`, `*.py[cod]`, `*.asc`, `*.sha256`.
 - Task 2 payload contract: the tarball top dir is `podman-static-user/` with
   `bin/` (podman, crun, runc, fuse-overlayfs, fusermount3, passt[/.avx2], pasta
   symlinks), `lib/podman/` (conmon, netavark, aardvark-dns, catatonit,
@@ -222,8 +218,6 @@ Upstream source is fetched at build time (never vendored).
 - CI builds arm64 natively on `ubuntu-24.04-arm`; `make register-qemu`/QEMU
   cross-build is NOT used. Rootless podman on Ubuntu 24.04 needs the AppArmor
   userns sysctl plus subuid/subgid ranges (`.github/actions/setup-podman`).
-- FUTURE / not implemented: the QEMU VM harness (`vm-test`), GPG package
-  signatures, maintainer scripts, in-place user-tarball upgrades, and native
-  `dpkg -i`/`rpm -i`/`pacman -U`/`podman run` acceptance (fixture install tests
-  exercise the installer, not a live container runtime). Do not claim they
-  exist; `make all` is fixture-only.
+- Native `dpkg -i`/`rpm -i`/`pacman -U`/`podman run` acceptance is NOT exercised
+  (fixture install tests exercise the installer, not a live container runtime);
+  `make all` is fixture-only.

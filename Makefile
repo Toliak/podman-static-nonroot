@@ -44,7 +44,7 @@ PODMAN_ENV = -e PLATFORM='$(PLATFORM)' -e ARCH='$(ARCH)' -e OUT_DIR='$(OUT_DIR)'
 
 PODMAN_RUN = $(PODMAN) run --rm --userns=keep-id -v "$(CURDIR):/work" -w /work $(PODMAN_ENV) $(TOOLS_IMAGE)
 
-.PHONY: all fetch tools-image build stage pack pack-user pack-deb pack-rpm pack-pkg pack-fixture checksums test lint vet clean distclean vm-test print-vars print-release-assets register-qemu _all _stage _pack _pack-user _pack-deb _pack-rpm _pack-pkg _pack-fixture _checksums _test _lint _vet
+.PHONY: all fetch tools-image build stage pack pack-user pack-deb pack-rpm pack-pkg pack-fixture checksums test lint vet clean distclean print-vars print-release-assets register-qemu _all _stage _pack _pack-user _pack-deb _pack-rpm _pack-pkg _pack-fixture _checksums _test _lint _vet
 
 all: tools-image
 	$(PODMAN_RUN) make _all
@@ -137,10 +137,6 @@ clean:
 
 distclean: clean
 	rm -rf $(CACHE_DIR)
-
-vm-test:
-	@echo "vm-test: QEMU VM harness is not implemented yet (planned for a later phase)" >&2
-	@exit 1
 
 register-qemu:
 	$(PODMAN) run --rm --privileged docker.io/multiarch/qemu-user-static:7.0.0-7 --reset -p yes

@@ -44,11 +44,8 @@ tree under `.cache/upstream/` (at pin `c55c0fbb9ede2937f71536a394d5cccc5efafcfe`
 - `make pack`: `nfpm` (pinned `v2.49.0`, baked into `Containerfile.tools`) renders
   `nfpm.yaml` and emits the three packages + `out/SHA256SUMS`.
 - Upstream's own release CI (`.github/workflows/workflow.yml` in the fetched tree)
-  does `make images test`, `make clean multiarch-tar [TAR_TARGET=signed-tar]`,
-  GPG-signs via `signed-tar` / `verify-signature` (key `0CCF…BB503`, short
-  `0CCF102C4F95D89E583FF1D4F8B5AF50344BB503`, `hkps://keyserver.ubuntu.com`) and
-  publishes `.tar.gz` + `.asc`. This wrapper does NOT use that CI; the GPG infra
-  is reusable later for package signatures.
+  does `make images test`, `make clean multiarch-tar [TAR_TARGET=signed-tar]` and
+  publishes the `.tar.gz`. This wrapper does NOT use that CI.
 
 ## Hardcoded absolute-path inventory (mostly FUTURE Task 2)
 
@@ -120,9 +117,8 @@ along with the locked pytest/ruff venv (`uv sync --frozen` from `tests/uv.lock`)
 shellcheck and the archive inspection tools (`ar`, `rpm`, `rpm2cpio`, `bsdtar`,
 `zstd`). Every pack/test/lint target runs via `podman run --userns=keep-id`, so
 the host needs NO `nfpm`, `uv`, `pytest`, `ruff`, `shellcheck`, `dpkg-deb`,
-`rpmbuild`, `makepkg`, root, or docker. v1 emits checksums only; GPG package
-signatures are a future follow-up (upstream's `signed-tar` / `verify-signature`
-GPG infra could be reused). Tag-triggered release wiring lives in
+`rpmbuild`, `makepkg`, root, or docker. v1 emits checksums only. Tag-triggered
+release wiring lives in
 `.github/workflows/release.yml`: `make print-release-assets` exposes the 8
 artifacts (4 formats x 2 arches) + `SHA256SUMS` that the workflow verifies before
 publishing.
@@ -174,8 +170,7 @@ uninstall first. Uninstall removes only unchanged manifest entries, keeps
 modified/foreign files (exit 1 with a report) and never touches `var/`.
 Host prerequisites are advisory warnings only. Task 2 deliberately targets the
 normal rootless runtime with a prefix-local store; it does not bundle privileged
-helpers, systemd/quadlet support, or a `docker` alias, and does not implement
-in-place upgrades.
+helpers, systemd/quadlet support, or a `docker` alias.
 
 ## Container vs host boundary
 

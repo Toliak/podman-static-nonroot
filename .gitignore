@@ -5,7 +5,5 @@ out/
 .ruff_cache/
 __pycache__/
 *.py[cod]
-.vm-cache/
-tests/vm/results/
 *.asc
 *.sha256
