@@ -5,7 +5,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 
 PLATFORM=${PLATFORM:-linux/amd64}
-UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.0}
+UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.1}
 PKG_NAME=${PKG_NAME:-podman-static}
 
 if [[ -n ${ARCH:-} ]]; then

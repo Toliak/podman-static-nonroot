@@ -9,7 +9,7 @@ REQUIRED_SCALARS = {
     "name": "podman-static",
     "arch": "amd64",
     "platform": "linux",
-    "version": "6.2.0",
+    "version": "6.2.1",
     "release": "1",
     "license": "Apache-2.0",
     "section": "utils",

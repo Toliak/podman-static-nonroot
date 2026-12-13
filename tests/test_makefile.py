@@ -37,10 +37,10 @@ def test_pack_user_target_references_pack_user_script() -> None:
 
 def test_print_vars() -> None:
     out = _make("print-vars")
-    assert re.search(r"PKG_VERSION[^\n]*6\.2\.0", out), out
+    assert re.search(r"PKG_VERSION[^\n]*6\.2\.1", out), out
     assert "podman-static" in out
-    assert "UPSTREAM_REF=c55c0fb" in out, out
-    assert "USER_FILE=podman-static-6.2.0-1-amd64-user.tar.gz" in out, out
+    assert "UPSTREAM_REF=dd70e594f7720a0f714a63372db0c252abc2c7b7" in out, out
+    assert "USER_FILE=podman-static-6.2.1-1-amd64-user.tar.gz" in out, out
 
 
 def test_test_target_uses_pytest() -> None:

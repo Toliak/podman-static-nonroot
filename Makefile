@@ -18,8 +18,8 @@ NFPM_VERSION ?= v2.49.0
 NFPM_BIN ?=
 
 UPSTREAM_REPO ?= https://github.com/mgoltzsche/podman-static
-UPSTREAM_REF ?= c55c0fbb9ede2937f71536a394d5cccc5efafcfe
-UPSTREAM_VERSION ?= v6.2.0
+UPSTREAM_REF ?= dd70e594f7720a0f714a63372db0c252abc2c7b7
+UPSTREAM_VERSION ?= v6.2.1
 
 CACHE_DIR ?= .cache
 TOOLS_IMAGE ?= localhost/podman-static-nonroot-tools:$(NFPM_VERSION)

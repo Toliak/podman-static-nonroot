@@ -21,14 +21,14 @@ def _rpm(artifacts: Path) -> Path:
 
 def test_filename(artifacts: Path) -> None:
     path = _rpm(artifacts)
-    assert path.name == "podman-static-6.2.0-1.x86_64.rpm"
-    assert re.fullmatch(r"podman-static-6\.2\.0-1\.x86_64\.rpm", path.name)
+    assert path.name == "podman-static-6.2.1-1.x86_64.rpm"
+    assert re.fullmatch(r"podman-static-6\.2\.1-1\.x86_64\.rpm", path.name)
 
 
 def test_rpm_query_fields(artifacts: Path) -> None:
     query = rpm_query(_rpm(artifacts))
     assert re.search(r"Name\s*:\s*podman-static", query)
-    assert re.search(r"Version\s*:\s*6\.2\.0", query)
+    assert re.search(r"Version\s*:\s*6\.2\.1", query)
     assert re.search(r"Release\s*:\s*1\b", query)
     assert re.search(r"Architecture\s*:\s*x86_64", query)
     assert re.search(r"License\s*:\s*Apache-2\.0", query)

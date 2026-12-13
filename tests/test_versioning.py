@@ -9,7 +9,7 @@ def test_default_vars() -> None:
         assert key in v, f"version.sh missing KEY={key}"
     assert v["PKG_NAME"] == "podman-static"
     assert VERSION_RE.match(v["PKG_VERSION"]), v["PKG_VERSION"]
-    assert v["PKG_VERSION"] == "6.2.0"
+    assert v["PKG_VERSION"] == "6.2.1"
     assert v["PKG_RELEASE"].isdigit()
     assert v["PKG_RELEASE"] == "1"
     assert v["PLATFORM"] == "linux/amd64"
@@ -21,9 +21,9 @@ def test_default_arch_map_and_filenames() -> None:
     assert v["ARCH_DEB"] == ARCH_MAP["amd64"]["deb"]
     assert v["ARCH_RPM"] == ARCH_MAP["amd64"]["rpm"] == "x86_64"
     assert v["ARCH_PKG"] == ARCH_MAP["amd64"]["pkg"] == "x86_64"
-    assert v["DEB_FILE"] == "podman-static_6.2.0-1_amd64.deb"
-    assert v["RPM_FILE"] == "podman-static-6.2.0-1.x86_64.rpm"
-    assert v["PKG_FILE"] == "podman-static-6.2.0-1-x86_64.pkg.tar.zst"
+    assert v["DEB_FILE"] == "podman-static_6.2.1-1_amd64.deb"
+    assert v["RPM_FILE"] == "podman-static-6.2.1-1.x86_64.rpm"
+    assert v["PKG_FILE"] == "podman-static-6.2.1-1-x86_64.pkg.tar.zst"
 
 
 def test_describe_override_distance() -> None:
@@ -62,6 +62,6 @@ def test_platform_arm64_arch_map() -> None:
 
 def test_single_key_mode() -> None:
     version = run_tool("bash", "scripts/version.sh", "PKG_VERSION")
-    assert version.stdout.strip() == "6.2.0"
+    assert version.stdout.strip() == "6.2.1"
     arch = run_tool("bash", "scripts/version.sh", "ARCH")
     assert arch.stdout.strip() == "amd64"

@@ -25,7 +25,7 @@ jobs:
           eval "$(bash scripts/version.sh)"
           expected="v${PKG_VERSION}-${PKG_RELEASE}"
           if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match $expected (pinned UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.0})"
+            echo "::error::tag $GITHUB_REF_NAME does not match $expected (pinned UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.1})"
             exit 1
           fi
           echo "Releasing $GITHUB_REF_NAME"

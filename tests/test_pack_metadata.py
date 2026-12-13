@@ -17,7 +17,7 @@ from helpers import (
 def test_deb_control_metadata(artifacts: Path) -> None:
     control, _ = deb_control(package_paths(artifacts, load_vars())["deb"])
     assert re.search(r"(?mi)^Package:\s*podman-static\s*$", control)
-    assert re.search(r"(?mi)^Version:\s*6\.2\.0-1\s*$", control)
+    assert re.search(r"(?mi)^Version:\s*6\.2\.1-1\s*$", control)
     assert re.search(r"(?mi)^Section:\s*utils\s*$", control)
     assert re.search(r"(?mi)^Priority:\s*optional\s*$", control)
     assert re.search(r"(?mi)^Architecture:\s*amd64\s*$", control)
@@ -29,7 +29,7 @@ def test_deb_control_metadata(artifacts: Path) -> None:
 def test_rpm_metadata(artifacts: Path) -> None:
     query = rpm_query(package_paths(artifacts, load_vars())["rpm"])
     assert re.search(r"Name\s*:\s*podman-static", query)
-    assert re.search(r"Version\s*:\s*6\.2\.0", query)
+    assert re.search(r"Version\s*:\s*6\.2\.1", query)
     assert re.search(r"Release\s*:\s*1\b", query)
     assert re.search(r"Architecture\s*:\s*x86_64", query)
     assert re.search(r"License\s*:\s*Apache-2\.0", query)
@@ -40,7 +40,7 @@ def test_rpm_metadata(artifacts: Path) -> None:
 def test_pkginfo_metadata(artifacts: Path) -> None:
     info = read_pkginfo(package_paths(artifacts, load_vars())["pkg"])
     assert info.get("pkgname") == ["podman-static"]
-    assert info.get("pkgver") == ["6.2.0-1"]
+    assert info.get("pkgver") == ["6.2.1-1"]
     assert info.get("arch") == ["x86_64"]
     assert info.get("license") == ["Apache-2.0"]
     assert info.get("packager"), "packager field missing"
