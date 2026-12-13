@@ -22,7 +22,7 @@ def _pkg(artifacts: Path) -> Path:
 
 
 def test_filename(artifacts: Path) -> None:
-    assert _pkg(artifacts).name == "podman-static-6.2.1-1-x86_64.pkg.tar.zst"
+    assert _pkg(artifacts).name == load_vars()["PKG_FILE"]
 
 
 def test_dotfiles(artifacts: Path) -> None:
@@ -32,9 +32,10 @@ def test_dotfiles(artifacts: Path) -> None:
 
 
 def test_pkginfo_fields_and_backup(artifacts: Path) -> None:
+    v = load_vars()
     info = read_pkginfo(_pkg(artifacts))
     assert info.get("pkgname") == ["podman-static"]
-    assert info.get("pkgver") == ["6.2.1-1"]
+    assert info.get("pkgver") == [f"{v['PKG_VERSION']}-{v['PKG_RELEASE']}"]
     assert info.get("arch") == ["x86_64"]
     assert info.get("license") == ["Apache-2.0"]
     backups = info.get("backup", [])

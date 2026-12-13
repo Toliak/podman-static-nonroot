@@ -28,6 +28,7 @@ make all               # pack the synthetic fixture + test + lint, all in podman
 make pack-fixture      # fixture packages + user tarball into out/ only
 make pack-user         # relocatable non-root tarball only
 make print-vars        # show derived VERSION/RELEASE/ARCH and paths
+make bump-upstream VERSION=vX.Y.Z  # repin upstream.lock, then fetch + test
 make clean             # rm -rf out/ .cache/rootfs
 ```
 
@@ -67,9 +68,11 @@ root). amd64 is native and the default.
 | Compile binaries | `make build` | `podman build -f .cache/upstream/Dockerfile --target tar-archive -o type=local` |
 | Stage + pack + test | `make pack`, `make all` | `podman run` of the tooling image |
 
-`UPSTREAM_REF` pins the exact commit (full 40-char SHA — GitHub requires it for
-`git fetch origin <sha>`), `UPSTREAM_VERSION` sets the stamped package version;
-`make fetch` verifies the fetched `Dockerfile`'s `ARG PODMAN_VERSION` agrees.
+`upstream.lock` keeps the only copy of `UPSTREAM_REPO`, `UPSTREAM_REF` (the exact
+commit, full 40-char SHA — GitHub requires it for `git fetch origin <sha>`) and
+`UPSTREAM_VERSION` (the stamped package version). `make fetch` verifies the
+fetched `Dockerfile`'s `ARG PODMAN_VERSION` agrees. Bump with
+`make bump-upstream VERSION=vX.Y.Z`; only `upstream.lock` changes.
 
 `podman build -o type=local` replaces `docker buildx build --output type=local`:
 no builder, no `create-builder`. Rootless bind mounts use `--userns=keep-id`.
@@ -92,9 +95,9 @@ out/
 
 ## Naming / version scheme
 
-VERSION/RELEASE come from `UPSTREAM_VERSION` (`v6.2.0` -> `6.2.0` / `1`), kept in
-sync with the fetched upstream `Dockerfile` by `make fetch`. `ARCH` is `amd64` or
-`arm64`; per-format arch:
+VERSION/RELEASE come from `UPSTREAM_VERSION` in `upstream.lock`
+(`vX.Y.Z` -> `X.Y.Z` / `1`), kept in sync with the fetched upstream `Dockerfile`
+by `make fetch`. `ARCH` is `amd64` or `arm64`; per-format arch:
 
 | Format | Filename | ARCH (amd64 / arm64) |
 | --- | --- | --- |
@@ -103,17 +106,14 @@ sync with the fetched upstream `Dockerfile` by `make fetch`. `ARCH` is `amd64` o
 | archlinux | `podman-static-<V>-<R>-<ARCH_PKG>.pkg.tar.zst` | `x86_64` / `aarch64` |
 | user tarball | `podman-static-<V>-<R>-<ARCH>-user.tar.gz` | `amd64` / `arm64` |
 
-Example (amd64): `podman-static_6.2.0-1_amd64.deb`,
-`podman-static-6.2.0-1.x86_64.rpm`,
-`podman-static-6.2.0-1-x86_64.pkg.tar.zst`,
-`podman-static-6.2.0-1-amd64-user.tar.gz`.
+`make print-vars` prints the exact filenames for the current pin.
 
 ## Install
 
 ```sh
-apt install ./out/podman-static_6.2.0-1_amd64.deb          # Debian / Ubuntu
-dnf install ./out/podman-static-6.2.0-1.x86_64.rpm         # Fedora / RHEL
-pacman -U ./out/podman-static-6.2.0-1-x86_64.pkg.tar.zst   # Arch Linux
+apt install "./out/$(bash scripts/version.sh DEB_FILE)"          # Debian / Ubuntu
+dnf install "./out/$(bash scripts/version.sh RPM_FILE)"          # Fedora / RHEL
+pacman -U "./out/$(bash scripts/version.sh PKG_FILE)"            # Arch Linux
 ```
 
 Use the matching per-arch filename for your machine. The packages contain no
@@ -197,7 +197,7 @@ allowed). Only files inside the prefix are written; installing as root is
 refused.
 
 ```sh
-tar -xzf out/podman-static-6.2.0-1-amd64-user.tar.gz
+tar -xzf "out/$(bash scripts/version.sh USER_FILE)"
 ./podman-static-user/install.sh --prefix "$HOME/.local/opt/podman-static"
 . "$HOME/.local/opt/podman-static/bin/podman-env.sh"
 podman --version
@@ -223,9 +223,10 @@ quadlet generators and the `docker` alias are **not** part of the user payload.
 ## Releases
 
 Releases are triggered **only** by pushing a tag. The tag must equal
-`v<VERSION>-<RELEASE>` derived from `UPSTREAM_VERSION` (currently `v6.2.0-1`);
-the workflow fails early if it does not match. `.github/workflows/release.yml`
-then:
+`v<VERSION>-<RELEASE>` derived from `UPSTREAM_VERSION` in `upstream.lock`; the
+workflow fails early if it does not match. Bump the pin first with
+`make bump-upstream VERSION=vX.Y.Z`, commit `upstream.lock`, then tag.
+`.github/workflows/release.yml` then:
 
 1. runs `make all` (fixture pack + pytest + ruff + shellcheck);
 2. builds the real upstream binaries and packs all four formats for `amd64`
@@ -233,8 +234,9 @@ then:
 3. publishes the 8 artifacts plus a combined `SHA256SUMS` to the GitHub Release.
 
 ```sh
-git tag v6.2.0-1
-git push github v6.2.0-1
+eval "$(bash scripts/version.sh)"
+git tag "v${PKG_VERSION}-${PKG_RELEASE}"
+git push github "v${PKG_VERSION}-${PKG_RELEASE}"
 ```
 
 The workflow needs no secrets beyond the default `GITHUB_TOKEN` with

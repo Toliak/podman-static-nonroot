@@ -4,8 +4,23 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 
+lock_repo=
+lock_version=
+lock_ref=
+if [[ -f $ROOT/upstream.lock ]]; then
+  while IFS='=' read -r key value; do
+    case $key in
+      UPSTREAM_REPO) lock_repo=$value ;;
+      UPSTREAM_VERSION) lock_version=$value ;;
+      UPSTREAM_REF) lock_ref=$value ;;
+    esac
+  done < "$ROOT/upstream.lock"
+fi
+
 PLATFORM=${PLATFORM:-linux/amd64}
-UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.1}
+UPSTREAM_REPO=${UPSTREAM_REPO:-$lock_repo}
+UPSTREAM_VERSION=${UPSTREAM_VERSION:-$lock_version}
+UPSTREAM_REF=${UPSTREAM_REF:-$lock_ref}
 PKG_NAME=${PKG_NAME:-podman-static}
 
 if [[ -n ${ARCH:-} ]]; then
@@ -77,7 +92,7 @@ PKG_FILE="${PKG_NAME}-${PKG_VERSION}-${PKG_RELEASE}-${ARCH_PKG}.pkg.tar.zst"
 USER_FILE="${PKG_NAME}-${PKG_VERSION}-${PKG_RELEASE}-${ARCH}-user.tar.gz"
 : "$VERSION_SCHEME" "$DEB_FILE" "$RPM_FILE" "$PKG_FILE" "$USER_FILE"
 
-VALID_KEYS=(PKG_NAME PKG_VERSION PKG_RELEASE ARCH ARCH_DEB ARCH_RPM ARCH_PKG PLATFORM VERSION_SCHEME DEB_FILE RPM_FILE PKG_FILE USER_FILE)
+VALID_KEYS=(PKG_NAME PKG_VERSION PKG_RELEASE ARCH ARCH_DEB ARCH_RPM ARCH_PKG PLATFORM VERSION_SCHEME DEB_FILE RPM_FILE PKG_FILE USER_FILE UPSTREAM_REPO UPSTREAM_VERSION UPSTREAM_REF)
 
 if [[ $# -gt 0 ]]; then
   key=$1

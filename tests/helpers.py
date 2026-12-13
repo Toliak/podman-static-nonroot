@@ -93,6 +93,9 @@ PKG_METADATA_FILES: frozenset[str] = frozenset(
 TOLERATED_ROOT_ENTRIES: frozenset[str] = frozenset({"README.md"})
 
 REQUIRED_VAR_KEYS: tuple[str, ...] = (
+    "UPSTREAM_REPO",
+    "UPSTREAM_VERSION",
+    "UPSTREAM_REF",
     "PKG_NAME",
     "PKG_VERSION",
     "PKG_RELEASE",

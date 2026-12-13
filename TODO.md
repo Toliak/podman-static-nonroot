@@ -23,10 +23,11 @@ truth is in `AGENTS.md` / `INFO.md` / `README.md`.
   pytest/ruff venv, shellcheck and archive tools are baked into the tooling image.
 - Public targets (`all pack test lint ...`) wrap `_`-prefixed internal targets;
   the tooling image runs internal targets so it never recurses.
-- Pinning: `UPSTREAM_REF=c55c0fbb9ede2937f71536a394d5cccc5efafcfe` (full 40-char
-  SHA — GitHub rejects short SHAs for `git fetch`), `UPSTREAM_VERSION=v6.2.0`.
+- Pinning: `upstream.lock` holds `UPSTREAM_REPO`, `UPSTREAM_REF` (full 40-char SHA
+  — GitHub rejects short SHAs for `git fetch`) and `UPSTREAM_VERSION`.
   `make fetch` + `scripts/verify-upstream.sh` assert the rev and that the fetched
-  `Dockerfile`'s `ARG PODMAN_VERSION` matches `UPSTREAM_VERSION`.
+  `Dockerfile`'s `ARG PODMAN_VERSION` matches `UPSTREAM_VERSION`;
+  `make bump-upstream VERSION=vX.Y.Z` updates the lock.
 - `scripts/version.sh` now derives VERSION/RELEASE from `UPSTREAM_VERSION`; the
   `PODMAN_STATIC_DESCRIBE` / `PODMAN_STATIC_GIT` /
   `PODMAN_STATIC_PODMAN_VERSION` override hooks remain for the test suite.

@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
 
-UPSTREAM_REF=${UPSTREAM_REF:-dd70e594f7720a0f714a63372db0c252abc2c7b7}
-UPSTREAM_VERSION=${UPSTREAM_VERSION:-v6.2.1}
+UPSTREAM_REF=${UPSTREAM_REF:-$(bash scripts/version.sh UPSTREAM_REF)}
+UPSTREAM_VERSION=${UPSTREAM_VERSION:-$(bash scripts/version.sh UPSTREAM_VERSION)}
 CACHE_DIR=${CACHE_DIR:-.cache}
 
 tree="$CACHE_DIR/upstream"

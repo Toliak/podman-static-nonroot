@@ -17,9 +17,9 @@ PODMAN_BUILD = $(PROXY_ENV) $(PODMAN) build $(PROXY_NETWORK)
 NFPM_VERSION ?= v2.49.0
 NFPM_BIN ?=
 
-UPSTREAM_REPO ?= https://github.com/mgoltzsche/podman-static
-UPSTREAM_REF ?= dd70e594f7720a0f714a63372db0c252abc2c7b7
-UPSTREAM_VERSION ?= v6.2.1
+UPSTREAM_REPO ?= $(shell bash scripts/version.sh UPSTREAM_REPO)
+UPSTREAM_REF ?= $(shell bash scripts/version.sh UPSTREAM_REF)
+UPSTREAM_VERSION ?= $(shell bash scripts/version.sh UPSTREAM_VERSION)
 
 CACHE_DIR ?= .cache
 TOOLS_IMAGE ?= localhost/podman-static-nonroot-tools:$(NFPM_VERSION)
@@ -44,7 +44,7 @@ PODMAN_ENV = -e PLATFORM='$(PLATFORM)' -e ARCH='$(ARCH)' -e OUT_DIR='$(OUT_DIR)'
 
 PODMAN_RUN = $(PODMAN) run --rm --userns=keep-id -v "$(CURDIR):/work" -w /work $(PODMAN_ENV) $(TOOLS_IMAGE)
 
-.PHONY: all fetch tools-image build stage pack pack-user pack-deb pack-rpm pack-pkg pack-fixture checksums test lint vet clean distclean print-vars print-release-assets register-qemu _all _stage _pack _pack-user _pack-deb _pack-rpm _pack-pkg _pack-fixture _checksums _test _lint _vet
+.PHONY: all fetch bump-upstream tools-image build stage pack pack-user pack-deb pack-rpm pack-pkg pack-fixture checksums test lint vet clean distclean print-vars print-release-assets register-qemu _all _stage _pack _pack-user _pack-deb _pack-rpm _pack-pkg _pack-fixture _checksums _test _lint _vet
 
 all: tools-image
 	$(PODMAN_RUN) make _all
@@ -58,6 +58,10 @@ fetch:
 	mkdir -p '$(CACHE_DIR)'
 	$(PODMAN_BUILD) -f Containerfile --target export --build-arg UPSTREAM_REPO='$(UPSTREAM_REPO)' --build-arg UPSTREAM_REF='$(UPSTREAM_REF)' -o type=local,dest='$(CACHE_DIR)/upstream' .
 	UPSTREAM_REF='$(UPSTREAM_REF)' UPSTREAM_VERSION='$(UPSTREAM_VERSION)' CACHE_DIR='$(CACHE_DIR)' bash scripts/verify-upstream.sh
+
+bump-upstream:
+	@test -n '$(VERSION)' || { printf 'usage: make bump-upstream VERSION=vX.Y.Z\n' >&2; exit 2; }
+	UPSTREAM_REPO='$(UPSTREAM_REPO)' bash scripts/bump-upstream.sh '$(VERSION)'
 
 build: fetch tools-image
 	$(PODMAN_BUILD) -f '$(CACHE_DIR)/upstream/Dockerfile' --target tar-archive --platform 'linux/$(ARCH)' -o type=local,dest='$(CACHE_DIR)/rootfs' '$(CACHE_DIR)/upstream'

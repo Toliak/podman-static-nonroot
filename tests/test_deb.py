@@ -31,9 +31,10 @@ def test_ar_members(artifacts: Path) -> None:
 
 
 def test_control_and_conffiles(artifacts: Path) -> None:
+    v = load_vars()
     control, conffiles = deb_control(_deb(artifacts))
     assert "Package: podman-static" in control
-    assert "Version: 6.2.1-1" in control
+    assert f"Version: {v['PKG_VERSION']}-{v['PKG_RELEASE']}" in control
     assert "Architecture: amd64" in control
     lines = [normalize(line) for line in conffiles.splitlines() if line.strip()]
     assert lines, "conffiles is empty"

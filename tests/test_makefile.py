@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from helpers import ROOT, run_tool
+from helpers import ROOT, load_vars, run_tool
 
 
 def _make(*args: str) -> str:
@@ -36,11 +36,12 @@ def test_pack_user_target_references_pack_user_script() -> None:
 
 
 def test_print_vars() -> None:
+    v = load_vars()
     out = _make("print-vars")
-    assert re.search(r"PKG_VERSION[^\n]*6\.2\.1", out), out
+    assert f"PKG_VERSION={v['PKG_VERSION']}" in out, out
     assert "podman-static" in out
-    assert "UPSTREAM_REF=dd70e594f7720a0f714a63372db0c252abc2c7b7" in out, out
-    assert "USER_FILE=podman-static-6.2.1-1-amd64-user.tar.gz" in out, out
+    assert f"UPSTREAM_REF={v['UPSTREAM_REF']}" in out, out
+    assert f"USER_FILE={v['USER_FILE']}" in out, out
 
 
 def test_test_target_uses_pytest() -> None:

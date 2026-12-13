@@ -3,14 +3,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from helpers import ROOT, nfpm_config
+from helpers import ROOT, load_vars, nfpm_config
 
 REQUIRED_SCALARS = {
     "name": "podman-static",
     "arch": "amd64",
     "platform": "linux",
-    "version": "6.2.1",
-    "release": "1",
     "license": "Apache-2.0",
     "section": "utils",
     "priority": "optional",
@@ -29,8 +27,10 @@ ALLOWED_DST_PREFIXES = (
 
 
 def test_required_scalar_fields() -> None:
+    v = load_vars()
     config = nfpm_config()
-    for key, value in REQUIRED_SCALARS.items():
+    scalars = {**REQUIRED_SCALARS, "version": v["PKG_VERSION"], "release": v["PKG_RELEASE"]}
+    for key, value in scalars.items():
         pattern = rf"(?m)^\s*{key}:\s*\"?{re.escape(value)}\"?\s*$"
         assert re.search(pattern, config), f"{key}: {value} missing"
     for key in LABEL_KEYS:

@@ -3,8 +3,8 @@
 Background for the `podman-static-nonroot` wrapper. It packages the static binaries
 built by the upstream project `mgoltzsche/podman-static` (Apache-2.0) into `.deb`,
 `.rpm` and Arch `.pkg.tar.zst`. Upstream is **fetched at build time**, never vendored:
-`Containerfile` clones the exact pin `UPSTREAM_REF` into `.cache/upstream/`. See
-`TODO.md` for the plan and `AGENTS.md` for the build contract.
+`Containerfile` clones the exact pin from `upstream.lock` into `.cache/upstream/`.
+See `TODO.md` for the plan and `AGENTS.md` for the build contract.
 
 Task 1 (this phase) repackages the upstream staging tree at the SAME absolute
 paths upstream uses (`/usr/local`, `/etc/containers`). The hardcoded-path inventory
@@ -13,17 +13,17 @@ non-root tarball + `install.sh`); it is recorded now so the path audit is not
 rediscovered later.
 
 Line references such as `Dockerfile:34` / `Makefile:120` refer to the fetched upstream
-tree under `.cache/upstream/` (at pin `c55c0fbb9ede2937f71536a394d5cccc5efafcfe`,
-`v6.2.0-1-gc55c0fb`), not to a file in this repository.
+tree under `.cache/upstream/` (at the pin recorded in `upstream.lock`), not to a
+file in this repository.
 
 ## Upstream build pipeline (podman-orchestrated)
 
 - `make fetch`: `podman build -f Containerfile --target export -o
-  type=local,dest=.cache/upstream`. `Containerfile` does `git fetch --depth=1
-  origin "$UPSTREAM_REF"` inside an alpine stage, writes `.pinned-rev`, and a
-  `FROM scratch` stage exports ONLY the upstream tree. `scripts/verify-upstream.sh`
-  asserts the rev matches `UPSTREAM_REF` and that `ARG PODMAN_VERSION` in the
-  fetched `Dockerfile` matches `UPSTREAM_VERSION`.
+  type=local,dest=.cache/upstream`. `Containerfile` copies `upstream.lock` and does
+  `git fetch --depth=1 origin "$UPSTREAM_REF"` inside an alpine stage, writes
+  `.pinned-rev`, and a `FROM scratch` stage exports ONLY the upstream tree.
+  `scripts/verify-upstream.sh` asserts the rev matches `UPSTREAM_REF` and that
+  `ARG PODMAN_VERSION` in the fetched `Dockerfile` matches `UPSTREAM_VERSION`.
 - `make build`: `podman build -f .cache/upstream/Dockerfile --target tar-archive
   --platform linux/$(ARCH) -o type=local,dest=.cache/rootfs .cache/upstream`.
   This replaces upstream's `docker buildx build --output type=local` — no builder,
@@ -88,7 +88,7 @@ NO maintainer scripts, so an admin must still do them:
 
 `scripts/version.sh` (no args -> `KEY=value` lines; `KEY` arg -> one value):
 
-- `UPSTREAM_VERSION` (`v6.2.0` by default) -> VERSION `6.2.0`; RELEASE `1`.
+- `UPSTREAM_VERSION` (from `upstream.lock`) -> VERSION `X.Y.Z`; RELEASE `1`.
   `make fetch` keeps it in sync with the fetched `Dockerfile`'s
   `ARG PODMAN_VERSION`. Sanitize: no `-` in the version field (rpm), deb `-` is
   the debian_revision, archlinux uses pkgver/pkgrel.

@@ -8,15 +8,18 @@ Upstream source is fetched at build time (never vendored).
 
 ## Layout
 
-- Root = `Makefile` + `nfpm.yaml` (committed `@...@` template) + `scripts/` + docs
-  (`AGENTS.md`, `INFO.md`, `README.md`, `TODO.md`, `.gitignore`) + `Containerfile`
-  (upstream fetch) + `Containerfile.tools` (tooling image) + `.containerignore`
-  + generated `out/`, `.cache/`.
+- Root = `upstream.lock` (single upstream pin) + `Makefile` + `nfpm.yaml`
+  (committed `@...@` template) + `scripts/` + docs (`AGENTS.md`, `INFO.md`,
+  `README.md`, `TODO.md`, `.gitignore`) + `Containerfile` (upstream fetch) +
+  `Containerfile.tools` (tooling image) + `.containerignore` + generated `out/`,
+  `.cache/`.
 - `dist/` is GONE. Upstream is fetched by `Containerfile` into `.cache/upstream/`
   and verified by `scripts/verify-upstream.sh`; the compiled rootfs is exported to
   `.cache/rootfs/` by `podman build -o type=local`.
-- `scripts/` — `version.sh` (VERSION/RELEASE + ARCH_DEB/RPM/PKG + USER_FILE),
-  `gen-nfpm.sh` (renders the template to stdout), `verify-upstream.sh` (pin +
+- `scripts/` — `version.sh` (sources the pin, derives VERSION/RELEASE +
+  ARCH_DEB/RPM/PKG + USER_FILE, emits `UPSTREAM_*` keys), `gen-nfpm.sh` (renders
+  the template to stdout), `bump-upstream.sh` (resolves a tag to its peeled
+  commit, updates `upstream.lock`, verifies), `verify-upstream.sh` (pin +
   PODMAN_VERSION check), `pack.sh` (per-format nfpm runs + filename verify +
   SHA256SUMS), `pack-user.sh` (Task 2 tarball from the staged tree),
   `stage.sh` (assembles `$(ASSET_DIR)` from the exported rootfs),
@@ -55,9 +58,13 @@ Upstream source is fetched at build time (never vendored).
   pytest/ruff venv + shellcheck + archive tools). Prerequisite of all
   containerized targets; cached after first build.
 - `make all` = `tools-image` + `_pack-fixture _test _lint` inside the tooling
-  image. 82 pytest tests + ruff + shellcheck; no upstream build, no docker.
+  image. pytest tests + ruff + shellcheck; no upstream build, no docker.
 - `make fetch` — fetches upstream at `UPSTREAM_REF` inside `Containerfile`,
   exports `.cache/upstream/`, verifies pin + `ARG PODMAN_VERSION`.
+- `make bump-upstream VERSION=vX.Y.Z` — resolves the upstream tag to its peeled
+  commit, rewrites `upstream.lock`, then runs `make fetch all`. Add `--no-verify`
+  when invoking `scripts/bump-upstream.sh` directly to skip the network/build
+  verification.
 - `make build` — opt-in REAL upstream build: `fetch` + `podman build ... -o
   type=local,dest=.cache/rootfs` + `scripts/stage.sh` in the tooling image.
   Never `make install` (needs root). After it, `make pack` emits real packages.
@@ -67,8 +74,8 @@ Upstream source is fetched at build time (never vendored).
 - `make pack-fixture` — packs the synthetic fixture into `out/` (packages +
   user tarball; it OVERWRITES real packages in the same `out/`).
   `make checksums` — (re)writes `out/SHA256SUMS` (all present artifacts).
-- Targets: `all fetch tools-image build stage pack pack-user pack-deb pack-rpm
-  pack-pkg pack-fixture checksums test lint vet clean distclean
+- Targets: `all fetch bump-upstream tools-image build stage pack pack-user
+  pack-deb pack-rpm pack-pkg pack-fixture checksums test lint vet clean distclean
   print-vars print-release-assets register-qemu` plus `_`-prefixed internal
   targets that run scripts directly with no `podman run` (used inside the
   container so the tooling image never recurses).
@@ -117,8 +124,8 @@ Upstream source is fetched at build time (never vendored).
 
 - Makefile vars: `PODMAN ?= podman`, `PROXY ?=` (defaults to `ALL_PROXY` /
   `HTTPS_PROXY` / `HTTP_PROXY` env), `NFPM_VERSION ?= v2.49.0`,
-  `NFPM_BIN ?=`, `UPSTREAM_REPO`, `UPSTREAM_REF ?= c55c0fb...` (full SHA),
-  `UPSTREAM_VERSION ?= v6.2.0`, `CACHE_DIR ?= .cache`,
+  `NFPM_BIN ?=`, `UPSTREAM_REPO`/`UPSTREAM_REF`/`UPSTREAM_VERSION` (all derived
+  through `scripts/version.sh` from `upstream.lock`), `CACHE_DIR ?= .cache`,
   `TOOLS_IMAGE ?= localhost/podman-static-nonroot-tools:$(NFPM_VERSION)`,
   `PLATFORM ?= linux/amd64`, `ARCH` (derived from `PLATFORM` via sed
   `s!linux/([^/]+).*!\1!`), `OUT_DIR ?= out`,
@@ -132,17 +139,19 @@ Upstream source is fetched at build time (never vendored).
   wraps `podman build` with `PROXY_ENV` + `--network=host` when `PROXY` is set.
 - `PROXY` is opt-in and never defaults to a hardcoded address; with no proxy the
   build command is plain `podman build` so the layer cache is preserved.
-- `UPSTREAM_REF` is the exact fetch pin (full 40-char SHA — GitHub requires the
-  full SHA for `git fetch origin <sha>`); `UPSTREAM_VERSION` is the semantic
-  version stamped on packages. `make fetch` asserts the fetched `Dockerfile`'s
-  `ARG PODMAN_VERSION` matches `UPSTREAM_VERSION`; keep them in sync when
-  bumping upstream.
+- `upstream.lock` is the single source of truth for `UPSTREAM_REPO`,
+  `UPSTREAM_REF` (the exact fetch pin, full 40-char SHA — GitHub requires the full
+  SHA for `git fetch origin <sha>`) and `UPSTREAM_VERSION` (the semantic version
+  stamped on packages). Never duplicate these literals in the Makefile,
+  Containerfile, workflow or tests; bump via
+  `make bump-upstream VERSION=vX.Y.Z`. `make fetch` asserts the fetched
+  `Dockerfile`'s `ARG PODMAN_VERSION` matches `UPSTREAM_VERSION`.
 - Metadata (locked v1): name `podman-static`, license Apache-2.0, vendor/homepage
   `https://github.com/mgoltzsche/podman-static`; NO runtime deps (binaries are
   static/musl); NO maintainer scripts (systemd/subuid setup is a documented admin
   step); checksums only (`out/SHA256SUMS`).
 - Version scheme: `scripts/version.sh` derives VERSION/RELEASE from
-  `UPSTREAM_VERSION` (`v6.2.0` -> `6.2.0` / `1`). No args -> `KEY=value` lines;
+  `UPSTREAM_VERSION` (`vX.Y.Z` -> `X.Y.Z` / `1`). No args -> `KEY=value` lines;
   `KEY` arg -> one value. No `-` in the version field. Override hooks:
   `PODMAN_STATIC_DESCRIBE`, `PODMAN_STATIC_GIT`, `PODMAN_STATIC_PODMAN_VERSION`.
 - `nfpm.yaml` is a `@PKG_NAME@`/`@PKG_VERSION@`/`@PKG_RELEASE@`/`@ARCH@`/
@@ -187,8 +196,8 @@ Upstream source is fetched at build time (never vendored).
   relabeling. The container runs as the host UID and writes `out/` as that user.
 - `FROM scratch AS export` + `COPY --from=fetch /src/ /` is what makes
   `-o type=local` emit ONLY the upstream tree (not the alpine base).
-- GitHub rejects short SHAs: `git fetch origin c55c0fb` fails with "couldn't find
-  remote ref"; use the full 40-char SHA.
+- GitHub rejects short SHAs: `git fetch origin <short-sha>` fails with "couldn't
+  find remote ref"; use the full 40-char SHA.
 - nfpm does NOT substitute env vars in its config — the committed `nfpm.yaml` is
   a `@...@` template and `gen-nfpm.sh` is the renderer.
 - nfpm AUTO-TRANSLATES arch: write `arch: amd64`/`arm64` once and it emits
@@ -213,8 +222,9 @@ Upstream source is fetched at build time (never vendored).
   real packages/tarball of the same names. Run `make pack` afterwards to restore
   real artifacts; `make pack-fixture OUT_DIR=<tmp>` to keep them side by side.
 - Release tags are `v<PKG_VERSION>-<PKG_RELEASE>` (`v6.2.0-1`); `tag-check`
-  derives the expected tag from `scripts/version.sh` and fails on drift. Edit
-  both `UPSTREAM_REF` and `UPSTREAM_VERSION` when bumping upstream.
+  derives the expected tag from `scripts/version.sh` and fails on drift. Bump via
+  `make bump-upstream VERSION=vX.Y.Z` (edits only `upstream.lock`), not by editing
+  version literals across the tree.
 - CI builds arm64 natively on `ubuntu-24.04-arm`; `make register-qemu`/QEMU
   cross-build is NOT used. Rootless podman on Ubuntu 24.04 needs the AppArmor
   userns sysctl plus subuid/subgid ranges (`.github/actions/setup-podman`).
