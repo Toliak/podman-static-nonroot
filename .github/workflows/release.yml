@@ -17,7 +17,7 @@ jobs:
     name: Verify release tag
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check tag matches the pinned package version
         shell: bash
@@ -35,7 +35,7 @@ jobs:
     needs: tag-check
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-podman
 
       - name: Run fixture pack, pytest and lint
@@ -57,7 +57,7 @@ jobs:
             runner: ubuntu-24.04-arm
             platform: linux/arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-podman
 
       - name: Build upstream and pack artifacts
@@ -66,7 +66,7 @@ jobs:
           make build pack PLATFORM='${{ matrix.platform }}'
 
       - name: Upload packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: packages-${{ matrix.arch }}
           path: |
@@ -84,10 +84,10 @@ jobs:
       - build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: packages-*
           path: dist
