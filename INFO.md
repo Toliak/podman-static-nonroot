@@ -130,8 +130,10 @@ publishing.
 It runs in the tooling image (no nested podman) and also works against the
 synthetic fixture. Payload allowlist:
 
-- `bin/` — `podman`, `crun`, `runc`, `fuse-overlayfs`, `fusermount3`, `passt`
-  (+ `passt.avx2` when staged), `pasta` and `pasta.avx2` as sibling symlinks.
+- `bin/` — `podman`, `crun`, `runc`, `fuse-overlayfs`, `fusermount3`, plus
+  `pasta` and/or `passt` (at least one required), with `.avx2` variants and
+  symlinks preserved when staged. Upstream 5.8.11 ships `pasta` only; 6.x ships
+  both.
 - `lib/podman/` — `conmon`, `netavark`, `aardvark-dns`, `catatonit`,
   `rootlessport` (moved out of `bin/` for old fixtures that stage them there).
 - `share/` — bash/zsh/fish completions + `seccomp.json` (moved from

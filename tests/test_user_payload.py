@@ -3,10 +3,11 @@ from __future__ import annotations
 import hashlib
 import posixpath
 import re
+import shutil
 import tarfile
 from pathlib import Path
 
-from helpers import extract_tarball, load_vars, user_tarball_path
+from helpers import ROOT, extract_tarball, load_vars, run_tool, user_tarball_path
 
 TOP = "podman-static-user"
 
@@ -24,7 +25,6 @@ REQUIRED_MEMBERS: frozenset[str] = frozenset(
         "bin/runc",
         "bin/fuse-overlayfs",
         "bin/fusermount3",
-        "bin/passt",
         "bin/pasta",
         "lib/podman/conmon",
         "lib/podman/netavark",
@@ -118,24 +118,59 @@ def test_required_members(artifacts: Path) -> None:
         assert payload["LICENSE"].isfile(), "LICENSE must be a regular file"
 
 
-def test_pasta_symlink_when_present(artifacts: Path) -> None:
+def test_network_helper_present(artifacts: Path) -> None:
     payload = _payload(_member_map(artifacts))
-    assert "bin/passt" in payload, "bin/passt missing"
-    assert "bin/pasta" in payload, "bin/pasta missing"
-    pasta = payload["bin/pasta"]
-    if pasta.issym():
+    assert "bin/passt" in payload or "bin/pasta" in payload, "missing passt/pasta"
+    pasta = payload.get("bin/pasta")
+    if pasta is not None and pasta.issym():
         assert pasta.linkname == "passt", f"bin/pasta -> {pasta.linkname}"
+        assert "bin/passt" in payload, "bin/pasta symlink target is missing"
 
 
-def test_no_avx2_half_pair(artifacts: Path) -> None:
+def test_avx2_entries_valid(artifacts: Path) -> None:
     payload = _payload(_member_map(artifacts))
-    passt = "bin/passt.avx2" in payload
-    pasta = "bin/pasta.avx2" in payload
-    assert passt == pasta, "passt.avx2 and pasta.avx2 must both be present or both absent"
-    if pasta:
-        avx2 = payload["bin/pasta.avx2"]
-        assert avx2.issym(), "bin/pasta.avx2 must be a symlink"
-        assert avx2.linkname == "passt.avx2", f"bin/pasta.avx2 -> {avx2.linkname}"
+    for name in ("bin/passt.avx2", "bin/pasta.avx2"):
+        member = payload.get(name)
+        if member is not None and member.issym():
+            assert member.linkname in {"passt.avx2", "pasta.avx2"}, member.linkname
+            assert "bin/" + member.linkname in payload, f"{name} target is missing"
+
+
+def test_pack_user_pasta_only_layout(tmp_path: Path) -> None:
+    assets = tmp_path / "asset"
+    shutil.copytree(ROOT / "tests/fixtures/asset", assets, symlinks=True)
+    (assets / "usr/local/bin/passt").unlink()
+    avx2 = assets / "usr/local/bin/pasta.avx2"
+    avx2.write_text("#!/bin/sh\necho fixture pasta avx2\n")
+    avx2.chmod(0o755)
+    out = tmp_path / "out"
+    run_tool(
+        "bash",
+        "scripts/pack-user.sh",
+        env={
+            "ASSET_DIR": str(assets),
+            "OUT_DIR": str(out),
+            "CACHE_DIR": str(tmp_path / "cache"),
+            "PLATFORM": "linux/amd64",
+            "ARCH": "amd64",
+            "PKG_NAME": "",
+            "PKG_VERSION": "",
+            "PKG_RELEASE": "",
+            "UPSTREAM_REPO": "",
+            "UPSTREAM_REF": "",
+            "UPSTREAM_VERSION": "",
+            "PODMAN_STATIC_PACK_USER_QUIET": "1",
+        },
+    )
+    tarball = user_tarball_path(out, load_vars())
+    with tarfile.open(tarball, "r:gz") as tf:
+        members = {m.name: m for m in tf.getmembers()}
+    prefix = TOP + "/bin/"
+    assert prefix + "pasta" in members
+    assert prefix + "pasta.avx2" in members
+    assert prefix + "passt" not in members
+    assert members[prefix + "pasta"].isfile()
+    assert members[prefix + "pasta.avx2"].isfile()
 
 
 def test_templates_have_placeholder(artifacts: Path) -> None:

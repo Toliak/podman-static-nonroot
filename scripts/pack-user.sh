@@ -69,15 +69,15 @@ lib_helper() {
   chmod 0755 "$root/lib/podman/$name"
 }
 
-for name in podman crun runc fuse-overlayfs fusermount3 passt; do
+for name in podman crun runc fuse-overlayfs fusermount3; do
   copy_exec "$name"
 done
-link_or_copy pasta
 
-if [[ -e $SRC/bin/passt.avx2 || -L $SRC/bin/passt.avx2 || -L $SRC/bin/pasta.avx2 ]]; then
-  copy_exec passt.avx2
-  link_or_copy pasta.avx2
-  [[ -L $root/bin/pasta.avx2 ]] || die "passt.avx2 present but pasta.avx2 is not a symlink"
+for name in passt pasta passt.avx2 pasta.avx2; do
+  link_or_copy "$name"
+done
+if [[ ! -e $root/bin/passt && ! -e $root/bin/pasta ]]; then
+  die "missing binary: usr/local/bin/passt or usr/local/bin/pasta"
 fi
 
 for name in conmon netavark aardvark-dns catatonit rootlessport; do

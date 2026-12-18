@@ -167,8 +167,8 @@ Upstream source is fetched at build time (never vendored).
 - `.gitignore`: `out/`, `.cache/`, `.venv*/`, `.pytest_cache/`, `.ruff_cache/`,
   `__pycache__/`, `*.py[cod]`, `*.asc`, `*.sha256`.
 - Task 2 payload contract: the tarball top dir is `podman-static-user/` with
-  `bin/` (podman, crun, runc, fuse-overlayfs, fusermount3, passt[/.avx2], pasta
-  symlinks), `lib/podman/` (conmon, netavark, aardvark-dns, catatonit,
+  `bin/` (podman, crun, runc, fuse-overlayfs, fusermount3, pasta and/or passt;
+  `.avx2` variants and symlinks preserved when staged), `lib/podman/` (conmon, netavark, aardvark-dns, catatonit,
   rootlessport), `share/` (completions + seccomp.json), `etc/containers/`
   (`containers.conf.in`, `storage.conf.in`, registries, policy), plus
   `env.sh.in`, `install.sh`, `uninstall.sh`, `README.md`, `RELEASE`, optional
@@ -207,8 +207,9 @@ Upstream source is fetched at build time (never vendored).
   upgrades never clobber user config. Keep it.
 - Symlinks are load-bearing and path-bound: relative quadlet-generator links and
   the `/usr/bin/docker` link. They install to absolute `/usr` paths in Task 1.
-  Task 2 excludes them (quadlet `_binDir` is compiled in); only the `pasta[.avx2]`
-  sibling symlinks are carried into the user tarball.
+  Task 2 excludes them (quadlet `_binDir` is compiled in); only the
+  `passt`/`pasta` entries (and `.avx2` variants, symlinks preserved) are carried
+  into the user tarball. Upstream 5.8.11 stages `pasta` only; 6.x stages both.
 - Network is required at build time (fetch clone, nfpm release, uv wheels,
   upstream's Go/Rust/git clones); pins + podman layer cache are the mitigation.
   `passt.top` is a flaky upstream clone — `make build PROXY=...` routes it through
