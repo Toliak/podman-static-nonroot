@@ -154,7 +154,9 @@ the `[engine.runtimes]` map at the prefix. Generated `storage.conf` is complete
 (selecting it via `CONTAINERS_STORAGE_CONF` skips upstream's drop-in) and sets
 `graphroot = <prefix>/var/lib/containers/storage`,
 `runroot = <prefix>/var/run/containers/storage`,
-`mount_program = <prefix>/bin/fuse-overlayfs`, `mountopt = "nodev"`.
+`mountopt = "nodev"`. Native rootless overlayfs is the default; the bundled
+`fuse-overlayfs` (`mount_program = <prefix>/bin/fuse-overlayfs`) is a commented
+fallback for Linux < 5.11 or filesystems where native overlay mounts fail.
 
 `bin/podman-env.sh` prepends `<prefix>/bin` (idempotently) and exports
 `CONTAINERS_CONF`, `CONTAINERS_STORAGE_CONF`, `CONTAINERS_REGISTRIES_CONF`, plus

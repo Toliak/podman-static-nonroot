@@ -19,8 +19,11 @@ are supported. Installing as root is refused.
 
 The installer writes only inside the prefix and prints warnings (never errors)
 for missing host prerequisites. The prefix must be on a filesystem that supports
-user namespaces and overlay-on-fuse; container images and volumes are kept in
-`<prefix>/var` and survive `uninstall.sh`.
+user namespaces and rootless overlayfs (Linux >= 5.11); container images and
+volumes are kept in `<prefix>/var` and survive `uninstall.sh`. On older kernels
+or filesystems where native overlay mounts fail, uncomment `mount_program` in
+`storage.conf` under the prefix to use the bundled `fuse-overlayfs`; that
+fallback requires `/dev/fuse`.
 
 ## Activate
 
@@ -43,5 +46,5 @@ reported. Use `--prefix` when running `uninstall.sh` from the extracted tarball.
 
 systemd units, quadlet generators and the `docker` alias are system-package only.
 Host prerequisites (subuid/subgid delegation, `newuidmap`/`newgidmap`, `nftables`,
-`nsenter`, `/dev/fuse`, AppArmor profile) remain the host administrator's job;
-`install.sh` only warns about them.
+`nsenter`, AppArmor profile, and `/dev/fuse` for the fuse-overlayfs fallback)
+remain the host administrator's job; `install.sh` only warns about them.

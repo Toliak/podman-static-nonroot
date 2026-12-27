@@ -177,7 +177,9 @@ Upstream source is fetched at build time (never vendored).
   `$HOME/.local/opt/podman-static`; refuses root/modified prefixes and writes a
   `.podman-static/manifest` (sha256 per file, link targets, dirs). Rendered
   configs point at the prefix; storage lives under `<prefix>/var` (dedicated
-  graphroot/runroot, never the distro store). Uninstall removes only unchanged
+  graphroot/runroot, never the distro store). Native rootless overlayfs is the
+  default; `mount_program` is commented out as a `fuse-overlayfs` fallback for
+  Linux < 5.11 / unsupported filesystems. Uninstall removes only unchanged
   manifest entries and preserves `var/`. Test hooks: `PODMAN_STATIC_EUID`,
   `PODMAN_STATIC_PREFLIGHT=0`, `PODMAN_STATIC_{NEWUIDMAP,NEWGIDMAP,NFT,NSENTER,
   FUSE_DEV,SUBUID_FILE,SUBGID_FILE}`.

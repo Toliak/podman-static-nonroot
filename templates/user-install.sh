@@ -88,13 +88,13 @@ run_preflight() {
   check_tool "${PODMAN_STATIC_NSENTER:-}" nsenter
   fuse=${PODMAN_STATIC_FUSE_DEV:-/dev/fuse}
   if [ ! -e "$fuse" ]; then
-    warn "$fuse not found; rootless overlay storage needs /dev/fuse"
+    warn "$fuse not found; the fuse-overlayfs fallback storage backend needs /dev/fuse"
   fi
   user_clone=/proc/sys/kernel/unprivileged_userns_clone
   if [ -e "$user_clone" ] && [ "$(cat "$user_clone" 2>/dev/null || true)" = "0" ]; then
     warn "unprivileged user namespaces are disabled ($user_clone is 0)"
   fi
-  printf '%s\n' 'install.sh: note: subuid/subgid delegation, newuidmap/newgidmap, nftables, nsenter and /dev/fuse are host administrator prerequisites' >&2
+  printf '%s\n' 'install.sh: note: subuid/subgid delegation, newuidmap/newgidmap, nftables, nsenter and /dev/fuse (for the fuse-overlayfs fallback) are host administrator prerequisites' >&2
 }
 
 verify_manifest() {

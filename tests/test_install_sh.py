@@ -119,7 +119,9 @@ def test_generated_configs_point_into_prefix(user_root: Path, tmp_path: Path) ->
 
     storage = (prefix / "etc/containers/storage.conf").read_text()
     assert f'graphroot = "{prefix}/var/lib/containers/storage"' in storage
-    assert f'mount_program = "{prefix}/bin/fuse-overlayfs"' in storage
+    assert f'# mount_program = "{prefix}/bin/fuse-overlayfs"' in storage
+    assert not any(line.strip().startswith("mount_program") for line in storage.splitlines())
+    assert "5.11" in storage
 
     containers = (prefix / "etc/containers/containers.conf").read_text()
     assert f'helper_binaries_dir = ["{prefix}/lib/podman", "{prefix}/bin"]' in containers

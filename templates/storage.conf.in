@@ -7,6 +7,9 @@ graphroot = "@PREFIX@/var/lib/containers/storage"
 runroot = "@PREFIX@/var/run/containers/storage"
 
 [storage.options.overlay]
-mount_program = "@PREFIX@/bin/fuse-overlayfs"
+# Native rootless overlayfs requires Linux >= 5.11 with unprivileged user
+# namespaces. On older kernels, or if native overlay mounts fail, uncomment
+# the following to use the bundled fuse-overlayfs (requires /dev/fuse).
+# mount_program = "@PREFIX@/bin/fuse-overlayfs"
 mountopt = "nodev"
 ignore_chown_errors = "true"

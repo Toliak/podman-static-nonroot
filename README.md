@@ -173,8 +173,9 @@ manager:
   sudo sed -Ei 's!^profile podman /usr/bin/podman !profile podman /usr/{bin,local/bin}/podman !' /etc/apparmor.d/podman
   ```
 
-- **`/dev/fuse`** must exist for the bundled `fuse-overlayfs` storage driver;
-  load it with `sudo modprobe fuse` if it is missing.
+- **`/dev/fuse`** is needed only for the bundled `fuse-overlayfs` fallback
+  (see the non-root user install section); load it with `sudo modprobe fuse` if
+  you use that fallback and it is missing.
 - **`nftables`** and **`nsenter`** are used by the default netavark network
   stack; both are installed by the commands above.
 
@@ -212,6 +213,11 @@ volumes live under `<prefix>/var` (a dedicated store, never the distro podman
 store) and are preserved by uninstall. Uninstall removes only files that are
 still unchanged; modified and unrelated files are reported and kept. An
 identical reinstall is a no-op; a different release requires uninstall first.
+
+The generated `storage.conf` uses native rootless overlayfs by default
+(Linux >= 5.11). For older kernels or filesystems where native overlay mounts
+fail, uncomment `mount_program` in `<prefix>/etc/containers/storage.conf` to use
+the bundled `fuse-overlayfs` (requires `/dev/fuse`).
 
 The same [rootless prerequisites](#rootless-prerequisites-all-install-methods)
 apply. `install.sh` only detects and **warns** about them — it never changes host
