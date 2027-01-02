@@ -88,8 +88,9 @@ NO maintainer scripts, so an admin must still do them:
 
 `scripts/version.sh` (no args -> `KEY=value` lines; `KEY` arg -> one value):
 
-- `UPSTREAM_VERSION` (from `upstream.lock`) -> VERSION `X.Y.Z`; RELEASE `1`.
-  `make fetch` keeps it in sync with the fetched `Dockerfile`'s
+- `UPSTREAM_VERSION` (from `upstream.lock`) -> VERSION `X.Y.Z`; `PKG_RELEASE`
+  (from `upstream.lock`, default `1`) -> RELEASE. `make fetch` keeps
+  `UPSTREAM_VERSION` in sync with the fetched `Dockerfile`'s
   `ARG PODMAN_VERSION`. Sanitize: no `-` in the version field (rpm), deb `-` is
   the debian_revision, archlinux uses pkgver/pkgrel.
 - Override hooks (used by the test suite): `PODMAN_STATIC_DESCRIBE`,

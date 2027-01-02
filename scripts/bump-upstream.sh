@@ -62,6 +62,7 @@ cp -p "$lock" "$bak"
   printf 'UPSTREAM_REPO=%s\n' "$repo"
   printf 'UPSTREAM_VERSION=%s\n' "$version"
   printf 'UPSTREAM_REF=%s\n' "$ref"
+  printf 'PKG_RELEASE=1\n'
 } > "$tmp"
 chmod 644 "$tmp"
 mv "$tmp" "$lock"

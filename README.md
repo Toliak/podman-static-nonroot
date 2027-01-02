@@ -95,9 +95,10 @@ out/
 
 ## Naming / version scheme
 
-VERSION/RELEASE come from `UPSTREAM_VERSION` in `upstream.lock`
-(`vX.Y.Z` -> `X.Y.Z` / `1`), kept in sync with the fetched upstream `Dockerfile`
-by `make fetch`. `ARCH` is `amd64` or `arm64`; per-format arch:
+VERSION/RELEASE come from `upstream.lock`: `UPSTREAM_VERSION` (`vX.Y.Z` ->
+`X.Y.Z`) and `PKG_RELEASE` (default `1`), kept in sync with the fetched upstream
+`Dockerfile` by `make fetch`. Packaging-only re-releases keep the upstream version
+and bump `PKG_RELEASE` in the lock. `ARCH` is `amd64` or `arm64`; per-format arch:
 
 | Format | Filename | ARCH (amd64 / arm64) |
 | --- | --- | --- |
@@ -229,9 +230,12 @@ quadlet generators and the `docker` alias are **not** part of the user payload.
 ## Releases
 
 Releases are triggered **only** by pushing a tag. The tag must equal
-`v<VERSION>-<RELEASE>` derived from `UPSTREAM_VERSION` in `upstream.lock`; the
-workflow fails early if it does not match. Bump the pin first with
-`make bump-upstream VERSION=vX.Y.Z`, commit `upstream.lock`, then tag.
+`v<VERSION>-<RELEASE>` derived from `UPSTREAM_VERSION` and `PKG_RELEASE` in
+`upstream.lock`; the workflow fails early if it does not match. Bump the pin
+first with `make bump-upstream VERSION=vX.Y.Z` (resets `PKG_RELEASE` to `1`),
+commit `upstream.lock`, then tag. For a packaging-only re-release of the same
+upstream version, increment `PKG_RELEASE` in `upstream.lock`, commit, and tag
+the matching `v<VERSION>-<RELEASE>`.
 `.github/workflows/release.yml` then:
 
 1. runs `make all` (fixture pack + pytest + ruff + shellcheck);

@@ -141,19 +141,23 @@ Upstream source is fetched at build time (never vendored).
   build command is plain `podman build` so the layer cache is preserved.
 - `upstream.lock` is the single source of truth for `UPSTREAM_REPO`,
   `UPSTREAM_REF` (the exact fetch pin, full 40-char SHA — GitHub requires the full
-  SHA for `git fetch origin <sha>`) and `UPSTREAM_VERSION` (the semantic version
-  stamped on packages). Never duplicate these literals in the Makefile,
-  Containerfile, workflow or tests; bump via
-  `make bump-upstream VERSION=vX.Y.Z`. `make fetch` asserts the fetched
-  `Dockerfile`'s `ARG PODMAN_VERSION` matches `UPSTREAM_VERSION`.
+  SHA for `git fetch origin <sha>`), `UPSTREAM_VERSION` (the semantic version
+  stamped on packages) and `PKG_RELEASE` (package release, default `1`). Never
+  duplicate these literals in the Makefile, Containerfile, workflow or tests;
+  bump upstream via `make bump-upstream VERSION=vX.Y.Z` (writes `PKG_RELEASE=1`).
+  `make fetch` asserts the fetched `Dockerfile`'s `ARG PODMAN_VERSION` matches
+  `UPSTREAM_VERSION`.
 - Metadata (locked v1): name `podman-static`, license Apache-2.0, vendor/homepage
   `https://github.com/mgoltzsche/podman-static`; NO runtime deps (binaries are
   static/musl); NO maintainer scripts (systemd/subuid setup is a documented admin
   step); checksums only (`out/SHA256SUMS`).
 - Version scheme: `scripts/version.sh` derives VERSION/RELEASE from
-  `UPSTREAM_VERSION` (`vX.Y.Z` -> `X.Y.Z` / `1`). No args -> `KEY=value` lines;
-  `KEY` arg -> one value. No `-` in the version field. Override hooks:
-  `PODMAN_STATIC_DESCRIBE`, `PODMAN_STATIC_GIT`, `PODMAN_STATIC_PODMAN_VERSION`.
+  `UPSTREAM_VERSION` (`vX.Y.Z` -> `X.Y.Z`) and `PKG_RELEASE` from the lock
+  (default `1`; packaging-only re-releases bump it). Precedence: `PKG_RELEASE`
+  env > explicit `PODMAN_STATIC_DESCRIBE` distance/1 > lock value. No args ->
+  `KEY=value` lines; `KEY` arg -> one value. No `-` in the version field.
+  Override hooks: `PODMAN_STATIC_DESCRIBE`, `PODMAN_STATIC_GIT`,
+  `PODMAN_STATIC_PODMAN_VERSION`.
 - `nfpm.yaml` is a `@PKG_NAME@`/`@PKG_VERSION@`/`@PKG_RELEASE@`/`@ARCH@`/
   `@ASSET_DIR@` template; `gen-nfpm.sh` renders concrete YAML to stdout. `contents`:
   `type: tree` `@ASSET_DIR@/usr/local` -> `/usr/local`; `config|noreplace|tree`
@@ -226,8 +230,9 @@ Upstream source is fetched at build time (never vendored).
   real artifacts; `make pack-fixture OUT_DIR=<tmp>` to keep them side by side.
 - Release tags are `v<PKG_VERSION>-<PKG_RELEASE>` (`v6.2.0-1`); `tag-check`
   derives the expected tag from `scripts/version.sh` and fails on drift. Bump via
-  `make bump-upstream VERSION=vX.Y.Z` (edits only `upstream.lock`), not by editing
-  version literals across the tree.
+  `make bump-upstream VERSION=vX.Y.Z` (edits only `upstream.lock`, resets
+  `PKG_RELEASE=1`) or bump `PKG_RELEASE` in `upstream.lock` for a packaging-only
+  re-release; never edit version literals across the tree.
 - CI builds arm64 natively on `ubuntu-24.04-arm`; `make register-qemu`/QEMU
   cross-build is NOT used. Rootless podman on Ubuntu 24.04 needs the AppArmor
   userns sysctl plus subuid/subgid ranges (`.github/actions/setup-podman`).

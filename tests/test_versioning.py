@@ -1,8 +1,17 @@
 from __future__ import annotations
 
 import re
+import shutil
+from pathlib import Path
 
 from helpers import ARCH_MAP, REQUIRED_VAR_KEYS, ROOT, VERSION_RE, load_vars, run_tool
+
+
+def _locked_release() -> str:
+    for line in (ROOT / "upstream.lock").read_text().splitlines():
+        if line.startswith("PKG_RELEASE="):
+            return line.split("=", 1)[1]
+    return "1"
 
 
 def test_default_vars() -> None:
@@ -15,7 +24,7 @@ def test_default_vars() -> None:
     assert VERSION_RE.match(v["PKG_VERSION"]), v["PKG_VERSION"]
     assert v["PKG_VERSION"] == v["UPSTREAM_VERSION"][1:].split("-", 1)[0]
     assert v["PKG_RELEASE"].isdigit()
-    assert v["PKG_RELEASE"] == "1"
+    assert v["PKG_RELEASE"] == _locked_release()
     assert v["PLATFORM"] == "linux/amd64"
     assert v["ARCH"] == "amd64"
 
@@ -68,7 +77,7 @@ def test_env_fallback_to_podman_version() -> None:
         }
     )
     assert v["PKG_VERSION"] == "6.5.1"
-    assert v["PKG_RELEASE"] == "1"
+    assert v["PKG_RELEASE"] == _locked_release()
     assert "6.5.1" in v["DEB_FILE"]
 
 
@@ -102,3 +111,92 @@ def test_single_key_mode() -> None:
     assert version.stdout.strip() == expected["PKG_VERSION"]
     arch = run_tool("bash", "scripts/version.sh", "ARCH")
     assert arch.stdout.strip() == "amd64"
+
+
+def _lock_project(tmp_path: Path, release: str = "3") -> Path:
+    root = tmp_path / "project"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy2(ROOT / "scripts" / "version.sh", root / "scripts" / "version.sh")
+    (root / "upstream.lock").write_text(
+        "# test lock\n"
+        "UPSTREAM_REPO=https://example.invalid/repo\n"
+        "UPSTREAM_VERSION=v1.2.3\n"
+        f"UPSTREAM_REF={'a' * 40}\n"
+        f"PKG_RELEASE={release}\n"
+    )
+    return root
+
+
+def test_lock_release_override(tmp_path: Path) -> None:
+    root = _lock_project(tmp_path)
+    v = load_vars(root=root)
+    assert v["PKG_VERSION"] == "1.2.3"
+    assert v["PKG_RELEASE"] == "3"
+    assert v["USER_FILE"] == "podman-static-1.2.3-3-amd64-user.tar.gz"
+
+
+def test_describe_and_env_release_precedence(tmp_path: Path) -> None:
+    root = _lock_project(tmp_path)
+    bare = load_vars({"PODMAN_STATIC_DESCRIBE": "v1.2.3"}, root=root)
+    assert bare["PKG_RELEASE"] == "1"
+    distance = load_vars({"PODMAN_STATIC_DESCRIBE": "v1.2.3-5-gabc1234"}, root=root)
+    assert distance["PKG_RELEASE"] == "5"
+    override = load_vars({"PKG_RELEASE": "9"}, root=root)
+    assert override["PKG_RELEASE"] == "9"
+
+
+def test_invalid_lock_release_rejected(tmp_path: Path) -> None:
+    root = _lock_project(tmp_path, release="two")
+    result = run_tool(
+        "bash",
+        str(root / "scripts" / "version.sh"),
+        env={"PKG_RELEASE": "", "UPSTREAM_VERSION": "", "UPSTREAM_REF": "", "UPSTREAM_REPO": ""},
+        cwd=root,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "invalid PKG_RELEASE" in result.stderr
+
+
+def test_bump_upstream_resets_release(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    run_tool("git", "-C", str(repo), "init", "-q")
+    run_tool(
+        "git",
+        "-C",
+        str(repo),
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "init",
+    )
+    run_tool("git", "-C", str(repo), "tag", "v1.2.3")
+    ref = run_tool("git", "-C", str(repo), "rev-parse", "HEAD").stdout.strip()
+    lock = tmp_path / "upstream.lock"
+    lock.write_text(
+        f"UPSTREAM_REPO={repo}\nUPSTREAM_VERSION=v1.2.2\nUPSTREAM_REF={'b' * 40}\nPKG_RELEASE=4\n"
+    )
+    run_tool(
+        "bash",
+        str(ROOT / "scripts" / "bump-upstream.sh"),
+        "--no-verify",
+        "v1.2.3",
+        env={
+            "UPSTREAM_LOCK": str(lock),
+            "UPSTREAM_REPO": "",
+            "UPSTREAM_VERSION": "",
+            "UPSTREAM_REF": "",
+            "PKG_RELEASE": "",
+        },
+    )
+    text = lock.read_text()
+    assert f"UPSTREAM_REPO={repo}" in text
+    assert "UPSTREAM_VERSION=v1.2.3" in text
+    assert f"UPSTREAM_REF={ref}" in text
+    assert "PKG_RELEASE=1" in text

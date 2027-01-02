@@ -2,3 +2,4 @@
 UPSTREAM_REPO=https://github.com/mgoltzsche/podman-static
 UPSTREAM_VERSION=v6.2.1
 UPSTREAM_REF=dd70e594f7720a0f714a63372db0c252abc2c7b7
+PKG_RELEASE=1

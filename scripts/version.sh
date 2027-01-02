@@ -7,12 +7,14 @@ cd "$ROOT"
 lock_repo=
 lock_version=
 lock_ref=
+lock_release=
 if [[ -f $ROOT/upstream.lock ]]; then
   while IFS='=' read -r key value; do
     case $key in
       UPSTREAM_REPO) lock_repo=$value ;;
       UPSTREAM_VERSION) lock_version=$value ;;
       UPSTREAM_REF) lock_ref=$value ;;
+      PKG_RELEASE) lock_release=$value ;;
     esac
   done < "$ROOT/upstream.lock"
 fi
@@ -56,8 +58,17 @@ git_disabled() {
 }
 
 describe=${PODMAN_STATIC_DESCRIBE:-}
-if [[ -z $describe ]] && ! git_disabled; then
+explicit_describe=0
+if [[ -n $describe ]]; then
+  explicit_describe=1
+elif ! git_disabled; then
   describe=$UPSTREAM_VERSION
+fi
+
+release_default=${lock_release:-1}
+if [[ ! $release_default =~ ^[0-9]+$ ]]; then
+  printf 'invalid PKG_RELEASE in upstream.lock: %s\n' "$release_default" >&2
+  exit 2
 fi
 
 derived_version=""
@@ -69,12 +80,16 @@ if [[ $describe =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)-g[0-9a-fA-F]+(-dirty)?$ 
   derived_release=${BASH_REMATCH[2]}
 elif [[ $describe =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)(-dirty)?$ ]]; then
   derived_version=${BASH_REMATCH[1]}
-  derived_release=1
+  if (( explicit_describe )); then
+    derived_release=1
+  else
+    derived_release=$release_default
+  fi
 else
   VERSION_SCHEME=env-fallback
   fallback=${PODMAN_STATIC_PODMAN_VERSION:-$UPSTREAM_VERSION}
   derived_version=$(sanitize_version "$fallback")
-  derived_release=1
+  derived_release=$release_default
 fi
 
 if [[ -z $derived_version ]]; then

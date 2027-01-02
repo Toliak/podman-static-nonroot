@@ -146,7 +146,7 @@ def run_tool(
     return result
 
 
-def load_vars(env: dict[str, str] | None = None) -> dict[str, str]:
+def load_vars(env: dict[str, str] | None = None, root: Path | None = None) -> dict[str, str]:
     """Run scripts/version.sh and parse its KEY=value lines into a dict.
 
     The wrapper injects derived vars into the container environment; neutralize
@@ -169,7 +169,8 @@ def load_vars(env: dict[str, str] | None = None) -> dict[str, str]:
     }
     if env:
         clean.update(env)
-    result = run_tool("bash", "scripts/version.sh", env=clean)
+    script = "scripts/version.sh" if root is None else str(root / "scripts" / "version.sh")
+    result = run_tool("bash", script, env=clean, cwd=root)
     out: dict[str, str] = {}
     for line in result.stdout.splitlines():
         line = line.strip()
